@@ -48,3 +48,6 @@ __pycache__/
 /data/
 /models/
 /adapters/
+
+# cloudflare
+.wrangler/
