@@ -1,0 +1,39 @@
+# Continue a scripts/lora.yaml run from a saved checkpoint (here iteration 400), e.g. if
+# macOS kills it with a GPU-hang error. mlx-lm resumes adapter weights only (no optimizer
+# state or step counter), so this runs the remaining 3200 iters / 800 updates, with a
+# short re-warmup for the fresh Adam moments up to the lr lora.yaml's schedule had reached
+# at that point. Iteration N here = iteration N + 400 of lora.yaml; edit
+# resume_adapter_file, iters and the schedule to resume from a different checkpoint.
+#   caffeinate -i .venv/bin/python -m mlx_lm lora -c scripts/lora_resume.yaml
+model: models/qwen3.5-9b-base-4bit
+train: true
+data: data/finetune
+resume_adapter_file: adapters/qwen3.5-9b-drake/0000400_adapters.safetensors
+adapter_path: adapters/qwen3.5-9b-drake-r2
+fine_tune_type: lora
+seed: 8                 # different shuffle, so it doesn't replay the first 400 examples
+
+num_layers: -1
+batch_size: 1
+grad_accumulation_steps: 4
+iters: 3200
+max_seq_length: 512
+grad_checkpoint: true
+
+learning_rate: 9.9e-5   # cosine_decay(1e-4, 850, 1e-6) at update 50 past warmup
+lr_schedule:
+  name: cosine_decay
+  warmup: 20
+  warmup_init: 1.0e-6
+  arguments: [9.9e-5, 780, 1.0e-6]
+
+lora_parameters:
+  rank: 16
+  scale: 10.0
+  dropout: 0.05
+
+steps_per_report: 40
+steps_per_eval: 400
+val_batches: -1
+save_every: 400
+clear_cache_threshold: 1000000000   # bytes

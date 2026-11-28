@@ -1,0 +1,37 @@
+# QLoRA on Qwen3.5-9B-Base (4-bit) for an 18GB M3 Pro.
+#   .venv/bin/python -m mlx_lm lora -c scripts/lora.yaml
+# ~1.8k train examples of <=~400 tokens. Batch 4 OOMs the 18GB GPU budget, so batch 1 x 4
+# accumulation: iters count micro-batches (3600 ≈ 2 epochs), the lr schedule counts the 900 updates.
+# Checkpoints every 400 iters: pick the one with the lowest val loss, not the last one —
+# past that point the model is memorising verses, which build_bars.py then rejects.
+model: models/qwen3.5-9b-base-4bit
+train: true
+data: data/finetune
+adapter_path: adapters/qwen3.5-9b-drake
+fine_tune_type: lora
+seed: 7
+
+num_layers: -1          # all layers: style lives everywhere, not just the top 16
+batch_size: 1
+grad_accumulation_steps: 4
+iters: 3600
+max_seq_length: 512
+grad_checkpoint: true
+
+learning_rate: 1.0e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 50
+  warmup_init: 1.0e-6
+  arguments: [1.0e-4, 850, 1.0e-6]
+
+lora_parameters:
+  rank: 16
+  scale: 10.0
+  dropout: 0.05
+
+steps_per_report: 40
+steps_per_eval: 400
+val_batches: -1
+save_every: 400
+clear_cache_threshold: 1000000000   # bytes
