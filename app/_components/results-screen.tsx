@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bestStreak, rankFor, shareText, type Result } from "../_lib/game";
 
 function useCountUp(target: number, duration = 1100) {
@@ -40,10 +40,29 @@ export function ResultsScreen({
   const rank = rankFor(correct, results.length);
   const shown = useCountUp(score);
   const [copied, setCopied] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const playAgain = useRef<HTMLButtonElement>(null);
+
+  // Not autoFocus: that scrolls phones down to the button, past the score.
+  useEffect(() => {
+    playAgain.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, []);
 
   async function share() {
+    const text = shareText(results, score);
+    const url = window.location.origin;
+    // Share sheet on phones and tablets; on desktop, copying is quicker.
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ text, url });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return; // they closed the sheet
+      }
+    }
     try {
-      await navigator.clipboard.writeText(`${shareText(results, score)}\n${window.location.origin}`);
+      await navigator.clipboard.writeText(`${text}\n${url}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -83,39 +102,49 @@ export function ResultsScreen({
       </div>
 
       <ol className="flex flex-col gap-2">
-        {results.map((r, i) => (
-          <li
-            key={r.bar.id}
-            className={`flex animate-rise items-center gap-3 border-[3px] border-ink px-3 py-2 shadow-brutal-sm ${
-              r.correct ? "bg-good" : "bg-bad"
-            }`}
-            style={{ animationDelay: `${0.35 + i * 0.05}s` }}
-          >
-            <span className="grid size-8 shrink-0 place-items-center border-[3px] border-ink bg-white font-display text-sm">
-              {r.correct ? "✓" : "✗"}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{r.bar.text.split("\n")[0]}</span>
-              <span className="block truncate font-mono text-xs">
-                {r.bar.ai ? "AI generated" : `Drake · ${r.bar.song}`}
-              </span>
-            </span>
-            <span
-              className={`shrink-0 border-2 border-ink px-2 py-0.5 font-mono text-xs font-bold ${
-                r.bar.ai ? "bg-cyan" : "bg-sun"
-              }`}
-            >
-              {r.bar.ai ? "AI" : "DRAKE"}
-            </span>
-            <span className="hidden w-12 shrink-0 text-right font-mono text-sm font-bold tabular-nums sm:block">
-              +{r.points}
-            </span>
-          </li>
-        ))}
+        {results.map((r, i) => {
+          const open = openId === r.bar.id;
+          return (
+            <li key={r.bar.id} className="animate-rise" style={{ animationDelay: `${0.35 + i * 0.05}s` }}>
+              <button
+                onClick={() => setOpenId(open ? null : r.bar.id)}
+                aria-expanded={open}
+                className={`flex w-full cursor-pointer gap-3 border-[3px] border-ink px-3 py-2 text-left shadow-brutal-sm focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:outline-dashed ${
+                  open ? "items-start" : "items-center"
+                } ${r.correct ? "bg-good" : "bg-bad"}`}
+              >
+                <span className="grid size-8 shrink-0 place-items-center border-[3px] border-ink bg-white font-display text-sm">
+                  {r.correct ? "✓" : "✗"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block font-medium ${open ? "whitespace-pre-line" : "truncate"}`}>
+                    {open ? r.bar.text : r.bar.text.split("\n")[0]}
+                  </span>
+                  <span className={`block font-mono text-xs ${open ? "mt-1" : "truncate"}`}>
+                    {r.bar.ai ? "AI generated" : `Drake · ${r.bar.song}`}
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 border-2 border-ink px-2 py-0.5 font-mono text-xs font-bold ${
+                    r.bar.ai ? "bg-cyan" : "bg-sun"
+                  }`}
+                >
+                  {r.bar.ai ? "AI" : "DRAKE"}
+                </span>
+                <span className="hidden w-12 shrink-0 text-right font-mono text-sm font-bold tabular-nums sm:block">
+                  +{r.points}
+                </span>
+                <span aria-hidden className="w-4 shrink-0 text-center font-display">
+                  {open ? "−" : "+"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-        <button onClick={onRestart} autoFocus className="btn-brutal bg-lime py-4 font-display text-2xl uppercase">
+        <button ref={playAgain} onClick={onRestart} className="btn-brutal bg-lime py-4 font-display text-2xl uppercase">
           Play again ↻
         </button>
         <button onClick={share} className="btn-brutal bg-violet py-4 font-display text-lg text-white uppercase">

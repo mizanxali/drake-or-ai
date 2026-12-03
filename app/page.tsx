@@ -7,12 +7,12 @@ import { PlayScreen, type Popup } from "./_components/play-screen";
 import { ResultsScreen } from "./_components/results-screen";
 import { TitleScreen } from "./_components/title-screen";
 import {
-  ALL_BARS,
   BASE_POINTS,
   HIGH_SCORE_KEY,
-  ROUND_SIZE,
+  dealRound,
+  loadSeen,
   multiplierFor,
-  shuffle,
+  saveSeen,
   type Bar,
   type Result,
 } from "./_lib/game";
@@ -31,12 +31,12 @@ export default function Home() {
   const [highScore, setHighScore] = useState(0);
   const [newBest, setNewBest] = useState(false);
 
-  // Rounds deal from one shuffled deck so bars don't repeat until it runs out.
-  // Shuffling happens on Play, never during render, so server and client agree.
-  const deck = useRef<Bar[]>([]);
-  const dealt = useRef(0);
+  // Answered bars are remembered across reloads so they don't repeat until they run out.
+  // Dealing happens on Play, never during render, so server and client agree.
+  const seen = useRef<Set<number>>(new Set());
 
   useEffect(() => {
+    seen.current = loadSeen();
     setHighScore(Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0);
   }, []);
 
@@ -44,12 +44,7 @@ export default function Home() {
   const bar = round[index];
 
   function start() {
-    if (dealt.current + ROUND_SIZE > deck.current.length) {
-      deck.current = shuffle(ALL_BARS);
-      dealt.current = 0;
-    }
-    setRound(deck.current.slice(dealt.current, dealt.current + ROUND_SIZE));
-    dealt.current += ROUND_SIZE;
+    setRound(dealRound(seen.current));
     setIndex(0);
     setGuess(null);
     setResults([]);
@@ -64,6 +59,8 @@ export default function Home() {
     const correct = isAI === bar.ai;
     const nextStreak = correct ? streak + 1 : 0;
     const points = correct ? BASE_POINTS * multiplierFor(nextStreak) : 0;
+    seen.current.add(bar.id);
+    saveSeen(seen.current);
     setGuess(isAI);
     setStreak(nextStreak);
     setResults([...results, { bar, guess: isAI, correct, points }]);

@@ -11,6 +11,8 @@ export const ROUND_SIZE = 10;
 export const BASE_POINTS = 100;
 export const MAX_MULTIPLIER = 5;
 export const HIGH_SCORE_KEY = "drake-or-ai:high-score";
+const SEEN_KEY = "drake-or-ai:seen";
+const MIN_PER_SIDE = 4;
 
 export function shuffle<T>(items: readonly T[]): T[] {
   const out = [...items];
@@ -19,6 +21,41 @@ export function shuffle<T>(items: readonly T[]): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
+}
+
+/** Ids of bars this browser has already answered. */
+export function loadSeen(): Set<number> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveSeen(seen: Set<number>) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+  } catch {
+    // Storage blocked or full: bars may repeat after a reload, nothing worse.
+  }
+}
+
+/** Takes n unseen bars from one side, starting that side over once it runs short. */
+function draw(ai: boolean, n: number, seen: Set<number>): Bar[] {
+  const side = ALL_BARS.filter((b) => b.ai === ai);
+  const fresh = side.filter((b) => !seen.has(b.id));
+  if (fresh.length >= n) return shuffle(fresh).slice(0, n);
+  side.forEach((b) => seen.delete(b.id));
+  const rest = side.filter((b) => !fresh.includes(b));
+  return [...fresh, ...shuffle(rest).slice(0, n - fresh.length)];
+}
+
+/** A round of unseen bars, split anywhere from 4/6 to 6/4 so counting doesn't give it away. */
+export function dealRound(seen: Set<number>): Bar[] {
+  const spread = ROUND_SIZE - 2 * MIN_PER_SIDE + 1;
+  const aiCount = MIN_PER_SIDE + Math.floor(Math.random() * spread);
+  return shuffle([...draw(true, aiCount, seen), ...draw(false, ROUND_SIZE - aiCount, seen)]);
 }
 
 /** Combo scoring: each correct answer in a row is worth 100 more, up to 5x. */

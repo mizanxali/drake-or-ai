@@ -19,9 +19,16 @@ const mono = Space_Mono({
   subsets: ["latin"],
 });
 
+const title = "Drake or AI?";
+const description = "Real Drake bar, or written by a fine-tuned LLM? 10 bars a round. Guess.";
+
+// The preview image is app/opengraph-image.png; Next adds its tags.
 export const metadata: Metadata = {
-  title: "Drake or AI?",
-  description: "Real Drake bar, or written by a fine-tuned LLM? 10 bars a round. Guess.",
+  metadataBase: new URL("https://drake-or-ai.mizanxali.workers.dev"),
+  title,
+  description,
+  openGraph: { title, description, url: "/", siteName: title, type: "website" },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {
