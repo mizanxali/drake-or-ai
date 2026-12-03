@@ -62,7 +62,7 @@ from a checkpoint.
 ### 3. Bars
 
 ```bash
-.venv/bin/python scripts/build_bars.py               # ~35 min, rewrites public/bars.json
+.venv/bin/python scripts/build_bars.py               # ~60 min, rewrites public/bars.json
 .venv/bin/python scripts/build_bars.py --reuse-pool  # re-select from data/ai_pool.json, no generation
 .venv/bin/python scripts/build_bars.py --check       # assert no leakage or formatting tells
 .venv/bin/python scripts/eval_bars.py                # how separable real vs AI is
@@ -70,20 +70,24 @@ from a checkpoint.
 
 Real bars are 2–4 line windows of Drake-credited verses, spread across albums. AI bars
 are generated from 2–3 word openers of real lines and must pass the same formatting
-filters as the real ones. Any AI bar that shares a 6-word run with either source dataset
+filters as the real ones. Each prompt is primed with a random real 4-line chunk that
+names at least two things (places, people, brands, numbers), and sampling uses min-p
+rather than top-k so rare tokens like names survive: unprimed, the model name-drops
+about a third as often as Drake, which made AI bars read as generic. Any AI bar that shares a 6-word run with either source dataset
 is thrown out as memorised.
 
 The model writes three AI bars per slot (`data/ai_pool.json`). For each real bar,
 `build_bars.py` keeps the candidate with the same line count and a similar length that
 a cross-fitted naive Bayes finds most Drake-like and whose surface style (word length,
-capitals, commas, quotes) is closest. Line counts and apostrophe use then match exactly
+capitals, commas, quotes, and especially how many specific references it makes) is closest. Line counts and apostrophe use then match exactly
 between the two sets.
 
 `eval_bars.py` judges the result with a different model (logistic regression on
 character n-grams plus surface stats, 5-fold cross-validation). On it, 50% means real
 and AI can't be told apart:
 
-| AI bars | detector accuracy | AUC |
-|---|---|---|
-| fine-tuned model, no selection | 64.3% | 0.789 |
-| fine-tuned model + selection (`public/bars.json`) | 55.4% | 0.669 |
+| AI bars | detector accuracy | AUC | bars naming something (real / AI) |
+|---|---|---|---|
+| fine-tuned model, no selection | 64.3% | 0.789 | |
+| + selection | 55.4% | 0.669 | 30% / 9% |
+| + priming, min-p, reference matching (`public/bars.json`) | 56.3% | 0.655 | 30% / 28% |

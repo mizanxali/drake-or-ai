@@ -13,6 +13,7 @@ import random
 import re
 import sys
 import zlib
+from pathlib import Path
 
 import numpy as np
 
@@ -78,10 +79,16 @@ def evaluate(bars, k=5, repeats=3):
 
 
 def main():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from build_bars import references
+    refs = references()
     for path in sys.argv[1:] or ["public/bars.json"]:
         bars = json.load(open(path))
         acc, a = evaluate(bars)
-        print(f"{path}: {len(bars)} bars  detector accuracy {acc:.1%}  AUC {a:.3f}")
+        rate = {ai: np.mean([refs.count(b["text"]) > 0 for b in bars if b["ai"] == ai])
+                for ai in (False, True)}
+        print(f"{path}: {len(bars)} bars  detector accuracy {acc:.1%}  AUC {a:.3f}  "
+              f"bars naming something: real {rate[False]:.0%} / AI {rate[True]:.0%}")
 
 
 if __name__ == "__main__":

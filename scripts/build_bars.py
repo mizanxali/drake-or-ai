@@ -176,12 +176,87 @@ def real_bars(songs, want, rng):
     return picked
 
 
+# ---------------------------------------------------------------- specific references
+# Drake name-drops constantly — "the 6", "40", "Weston Road", "Alyx", "Billboard" — and the
+# fine-tune does it about a third as often, which reads as generic. These helpers count
+# references so generation can be primed with them and selection can match them.
+
+REF_TOKEN_RE = re.compile(r"[A-Za-z0-9][\w'.&-]*")
+NOT_REFS = frozenset("i i'm i'll i've i'd i'ma i'mma ok god lord aye ayy".split())
+
+
+class References:
+    """A capitalised word mid-line is a reference if the corpus (almost) never writes it in
+    lower case mid-line: keeps Houston, OVO, Benz; drops Yeah, Money, What, which Genius
+    capitalises after commas. Words the corpus never uses count too (a model-invented
+    name is still a name). Numbers always count. Adjacent tokens are one reference."""
+
+    def __init__(self, songs):
+        self.upper, self.lower = Counter(), Counter()
+        for song in songs:
+            for line in norm(song["lyrics"]).split("\n"):
+                if line.startswith("["):
+                    continue
+                for w in REF_TOKEN_RE.findall(line)[1:]:
+                    (self.upper if w[0].isupper() else self.lower)[w.lower()] += 1
+
+    def is_ref(self, word):
+        if any(c.isdigit() for c in word):
+            return True
+        w = word.lower()
+        return (word[0].isupper() and w not in NOT_REFS
+                and self.lower[w] <= 0.2 * self.upper[w])
+
+    def spans(self, text):
+        out = []
+        for line in text.split("\n"):
+            run = []
+            for w in REF_TOKEN_RE.findall(line)[1:]:  # line-initial capitals are just style
+                if self.is_ref(w):
+                    run.append(w)
+                elif run:
+                    out.append(" ".join(run))
+                    run = []
+            if run:
+                out.append(" ".join(run))
+        return out
+
+    def count(self, text):
+        return len(self.spans(text))
+
+
+_REFS = None
+
+
+def references():
+    global _REFS
+    if _REFS is None:
+        _REFS = References(load_songs())
+    return _REFS
+
+
+def primers(songs, refs):
+    """Real stanzas dense with references, shown to the model before each opener so it
+    continues in that register. Only the opener and continuation are kept, never these."""
+    out = []
+    for song in songs:
+        for block in drake_blocks(song["lyrics"]):
+            for i in range(0, len(block) - 3, 4):  # 4-line chunks; Genius sections run 8-16
+                chunk = block[i:i + 4]
+                if (all(MIN_LINE <= len(l) <= MAX_LINE for l in chunk)  # lyrics, not skits
+                        and refs.count("\n".join(chunk)) >= 2):
+                    out.append("\n".join(chunk))
+    return out
+
+
 FINETUNE_HEADER = "Drake lyrics\n\n"  # must match scripts/prepare_finetune.py
 
 
-def make_generator(model, adapter, seed):
+def make_generator(model, adapter, seed, primer_pool=None):
     """Returns gen(prompts) -> prompt + continuation for each prompt, from the MLX model
-    prompted with the header it was fine-tuned on."""
+    prompted with the header it was fine-tuned on (plus a random primer stanza, if given:
+    training examples are runs of stanzas, so "header, stanza, blank line, opener" is
+    exactly the shape it learned to continue)."""
     import mlx.core as mx
     from mlx_lm import batch_generate, load
     from mlx_lm.sample_utils import make_logits_processors, make_sampler
@@ -189,11 +264,16 @@ def make_generator(model, adapter, seed):
     print(f"loading {model}" + (f" + {adapter}" if adapter else "") + " ...", flush=True)
     mx.random.seed(seed)
     lm, tok = load(str(model), adapter_path=str(adapter) if adapter else None)
-    sampler = make_sampler(temp=0.9, top_p=0.95, top_k=50)
+    # min-p instead of top-k/top-p: top-k 50 clipped exactly the rare tokens names are made
+    # of, while min-p still cuts the junk tail relative to the top candidate.
+    sampler = make_sampler(temp=1.0, min_p=0.05)
     procs = make_logits_processors(repetition_penalty=1.1)
+    pick = random.Random(seed)
 
     def gen(prompts):
-        ids = [tok.encode(FINETUNE_HEADER + p) for p in prompts]
+        ctx = [FINETUNE_HEADER + (pick.choice(primer_pool) + "\n\n" if primer_pool else "")
+               for _ in prompts]
+        ids = [tok.encode(c + p) for c, p in zip(ctx, prompts)]
         out = batch_generate(lm, tok, ids, max_tokens=80, sampler=sampler,
                              logits_processors=procs)
         return [p + t for p, t in zip(prompts, out.texts)]
@@ -212,7 +292,7 @@ def ai_bars(n_raw, rng, seed, songs, shapes, model=MODEL, adapter=ADAPTER):
                       if not l.startswith("[") and len(l.split()) > 6})
     prompts = [rng.choice(openers) for _ in range(n_raw)]
 
-    gen = make_generator(model, adapter, seed)
+    gen = make_generator(model, adapter, seed, primers(songs, references()))
 
     # Fill a quota per line-count instead of sampling: longer bars fail the filters more
     # often, so sampling quietly skews the AI set short — which is a tell on its own.
@@ -289,11 +369,12 @@ STYLE_WEIGHT = 1.0
 
 def style(text):
     """Surface habits that separate Drake from the model even when the words pass: he uses
-    longer, more specific words (names, places, brands -> capitals), more commas and quotes.
-    Scaled so each dimension's typical spread is ~1."""
+    longer words, more specific references (names, places, brands, numbers), more commas
+    and quotes. Scaled so each dimension's typical spread is ~1."""
     words = re.findall(r"[A-Za-z']+", text)
     return (sum(map(len, words)) / max(1, len(words)) / 0.6, text.count(",") / 1.2,
-            sum(c.isupper() for c in text) / 2.5, text.count('"') / 0.5, len(words) / 8)
+            sum(c.isupper() for c in text) / 2.5, text.count('"') / 0.5, len(words) / 8,
+            references().count(text) / 0.2)  # weighted ~3x: one missing name is a big tell
 
 
 def adversarial_pick(real, pool, songs, rng, folds=5):
