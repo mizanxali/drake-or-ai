@@ -17,7 +17,6 @@ const FACTS = [
     ),
   },
   { label: "Training data", value: "883 songs, about 451,000 words of lyrics" },
-  { label: "Hardware", value: "A MacBook with an M3 Pro chip and 18GB of memory" },
 ];
 
 /** Where the technical details live, so the rest of the game can just say "AI". */
@@ -61,8 +60,8 @@ export function InfoDialog({ ref }: { ref: RefObject<HTMLDialogElement | null> }
 
         <p className="border-t-4 border-ink pt-4 text-center font-medium">
           Made by{" "}
-          <a href="https://x.com/Mizanxali" target="_blank" rel="noreferrer" className={linkClass}>
-            @Mizanxali
+          <a href="https://x.com/mizanxali" target="_blank" rel="noreferrer" className={linkClass}>
+            @mizanxali
           </a>
         </p>
       </div>
