@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "drake-or-ai",
   "compatibility_date": "2026-11-28",
+  "routes": [{ "pattern": "drakeorai.fun", "custom_domain": true }],
+  // Adding a route turns this off by default; links already shared use it.
+  "workers_dev": true,
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"

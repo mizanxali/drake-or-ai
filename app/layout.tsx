@@ -24,7 +24,7 @@ const description = "Real Drake bar, or written by AI trained on 800+ Drake song
 
 // The preview image is app/opengraph-image.png; Next adds its tags.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://drake-or-ai.mizanxali.workers.dev"),
+  metadataBase: new URL("https://drakeorai.fun"),
   title,
   description,
   openGraph: { title, description, url: "/", siteName: title, type: "website" },
