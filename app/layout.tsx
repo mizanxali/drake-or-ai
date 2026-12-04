@@ -20,7 +20,7 @@ const mono = Space_Mono({
 });
 
 const title = "Drake or AI?";
-const description = "Real Drake bar, or written by a fine-tuned LLM? 10 bars a round. Guess.";
+const description = "Real Drake bar, or written by AI trained on 800+ Drake songs? 10 bars a round. Guess.";
 
 // The preview image is app/opengraph-image.png; Next adds its tags.
 export const metadata: Metadata = {

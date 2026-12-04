@@ -6,7 +6,7 @@ const TICKER = [
   "Can you tell?",
   "300 Drake",
   "300 AI",
-  "Qwen3.5-9B fine-tune",
+  "Human or machine?",
   "No skips",
   "Trust your ears",
 ];

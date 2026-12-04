@@ -93,6 +93,7 @@ export default function Home() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return; // reading the info, not playing
       const key = e.key.toLowerCase();
       const confirm = key === "enter" || key === " ";
       if (confirm && (e.target as HTMLElement | null)?.closest("button")) return;

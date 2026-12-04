@@ -1,7 +1,11 @@
+import { useRef } from "react";
 import { AI_COUNT, REAL_COUNT, ROUND_SIZE } from "../_lib/game";
 import { KeyCap } from "./decor";
+import { InfoDialog } from "./info-dialog";
 
 export function TitleScreen({ highScore, onStart }: { highScore: number; onStart: () => void }) {
+  const info = useRef<HTMLDialogElement>(null);
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-10 py-8 text-center">
       <h1 className="relative flex flex-col items-center font-display leading-[0.85] uppercase">
@@ -29,12 +33,11 @@ export function TitleScreen({ highScore, onStart }: { highScore: number; onStart
       </h1>
 
       <p
-        className="max-w-md animate-rise border-4 border-ink bg-white px-5 py-4 text-lg leading-snug font-medium shadow-brutal"
+        className="max-w-md animate-rise border-4 border-ink bg-white px-5 py-4 text-lg leading-snug font-medium text-balance shadow-brutal"
         style={{ animationDelay: "0.35s" }}
       >
-        {REAL_COUNT} real Drake bars. {AI_COUNT} written by a fine-tuned{" "}
-        <span className="bg-sun px-1 font-bold">Qwen3.5-9B</span>. {ROUND_SIZE} per round. Streaks
-        stack your multiplier. <span className="font-bold">Can you tell?</span>
+        {REAL_COUNT} real Drake bars. {AI_COUNT} written by <span className="bg-sun px-1 font-bold">AI</span> trained on
+        800+ Drake songs. {ROUND_SIZE} per round. Streaks stack your multiplier. <span className="font-bold">Can you tell?</span>
       </p>
 
       <button
@@ -56,7 +59,15 @@ export function TitleScreen({ highScore, onStart }: { highScore: number; onStart
         <span className="hidden rotate-1 items-center gap-2 border-[3px] border-ink bg-white px-3 py-1 shadow-brutal-sm sm:flex">
           <KeyCap>D</KeyCap> Drake <KeyCap>A</KeyCap> AI <KeyCap>↵</KeyCap> Next
         </span>
+        <button
+          onClick={() => info.current?.showModal()}
+          className="relative -rotate-1 cursor-pointer border-[3px] border-ink bg-cyan px-3 py-1 uppercase shadow-brutal-sm after:absolute after:-inset-2 hover:bg-sun focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ink focus-visible:outline-dashed"
+        >
+          How it works
+        </button>
       </div>
+
+      <InfoDialog ref={info} />
     </div>
   );
 }
